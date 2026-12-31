@@ -1,0 +1,66 @@
+# 63 — Home: o texto de carregamento fica preso junto do conteúdo
+
+Issue: #63 · Design: [Anti-metas](../v1-design.md#anti-metas-o-que-faz-o-joão-largar-o-app)
+
+## Objetivo
+
+A home nunca mostra o texto de carregamento junto do conteúdo pronto. Hoje, às vezes, aparecem "Olá" acima de "Olá, Ana Teste" e "Carregando o resumo do mês…" acima do resumo, até recarregar a página.
+
+## Causa
+
+1. A pessoa salva um lançamento e volta para a home, que abre com os textos de carregamento.
+2. Ela sai antes de a home terminar de carregar, por exemplo para registrar outro gasto.
+3. Com `cacheComponents`, o Next guarda a home escondida (`<Activity>`), e os dados chegam com ela oculta.
+4. O React mostra o conteúdo, mas às vezes não remove os textos de carregamento. No registro de uma falha, a remoção estava marcada na árvore do React, mas não tinha sido feita na página.
+5. Na visita seguinte, a mesma home volta, com as sobras.
+
+O defeito está no React que vem dentro do Next, e não no nosso código. O Next 16.5.3 também tem.
+
+### Medição
+
+Um script fez esse caminho no build de produção, no Chromium, com as respostas do servidor atrasadas e entregues em pedaços:
+
+| Versão                         | Visitas | Com sobras |
+| ------------------------------ | ------- | ---------- |
+| Atual (Next 16.4.6)            | 575     | 22         |
+| Next 16.5.3                    | 45      | 1          |
+| Atual, com a correção proposta | 599     | 0          |
+
+Em Lançamentos, Faturas e Contas, com um caminho parecido, foram 0 em 293. Essas telas têm um só bloco de carregamento, e a home tem cinco.
+
+## Comportamento
+
+- **Entrar na home por um link, pelo menu ou depois de salvar** monta a home de novo, em vez de reaproveitar a que estava escondida. As sobras vão embora com a tela antiga.
+- **Voltar e avançar do navegador** continuam trazendo a tela como estava.
+- **Trocar de mês** (`?mes=`) continua sem remontar a tela.
+- Nada muda na aparência: hoje a volta à home já mostra os textos de carregamento enquanto os dados chegam.
+
+### Como
+
+Um componente de cliente pequeno, `FreshOnVisit`, envolve o conteúdo da home e usa o `useRouter().bfcacheId` do Next como `key`. Esse identificador muda numa navegação nova e se mantém no voltar/avançar, no `refresh()` e na troca de parâmetros.
+
+## Critérios de aceite
+
+- [ ] CA1 — Ao sair da home e entrar de novo por um link, a tela é montada de novo (e2e, no Chromium e no WebKit: um elemento marcado na primeira visita não existe na segunda).
+- [ ] CA2 — No voltar do navegador, a home é a mesma de antes (e2e, com o mesmo elemento marcado).
+- [ ] CA3 — Trocar de mês não monta a tela de novo (e2e).
+- [ ] CA4 — O script da medição, repetido na versão final ao lado da atual e com a mesma carga, em pelo menos 200 visitas de cada: nenhuma sobra na final, e pelo menos uma na atual, para provar que o teste pega o defeito. Os números ficam nesta spec.
+- [ ] CA5 — A suíte e2e completa, sem novas tentativas, não falha por "Olá" duplicado.
+
+## Casos de borda
+
+- Sair e voltar várias vezes seguidas, antes de a home carregar.
+- Voltar para a home depois de salvar offline: o aviso da fila continua aparecendo, porque fica no layout, fora da home.
+
+## Decisões
+
+- **Só na home.** O defeito não apareceu nas outras telas medidas. A de registro depende de ser guardada entre visitas.
+- **`bfcacheId`, apesar de o Next o recomendar só como último recurso.** As alternativas que ele sugere servem para limpar formulários, e aqui o que sobra é do próprio React.
+- **Não subir para o Next 16.5.3 por causa disto:** ele tem o mesmo defeito.
+- **O teste automático confere a remontagem, e não o defeito em si,** que depende de milissegundos e só aparece em cerca de 4% das visitas, mesmo forçado.
+- **A nota da task 26 sobre o "Olá" duplicado será corrigida:** ela diz que dura um quadro, e dura até recarregar.
+
+## Fora do escopo
+
+- Corrigir o React ou o Next, ou relatar o defeito a eles.
+- Mudar os textos de carregamento.
