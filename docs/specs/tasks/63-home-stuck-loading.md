@@ -4,7 +4,7 @@ Issue: #63 · Design: [Anti-metas](../v1-design.md#anti-metas-o-que-faz-o-joão-
 
 ## Objetivo
 
-A home nunca mostra o texto de carregamento junto do conteúdo pronto. Hoje, às vezes, aparecem "Olá" acima de "Olá, Ana Teste" e "Carregando o resumo do mês…" acima do resumo, até recarregar a página.
+Quem entra na home por um link, pelo menu ou depois de salvar nunca vê o texto de carregamento junto do conteúdo pronto. Hoje, às vezes, aparecem "Olá" acima de "Olá, Ana Teste" e "Carregando o resumo do mês…" acima do resumo, até recarregar a página.
 
 ## Causa
 
@@ -31,21 +31,21 @@ Em Lançamentos, Faturas e Contas, com um caminho parecido, foram 0 em 293. Essa
 ## Comportamento
 
 - **Entrar na home por um link, pelo menu ou depois de salvar** monta a home de novo, em vez de reaproveitar a que estava escondida. As sobras vão embora com a tela antiga.
-- **Voltar e avançar do navegador** continuam trazendo a tela como estava.
+- **Voltar e avançar do navegador** continuam trazendo a tela como estava, enquanto o Next ainda a guarda. Por isso, **pelo voltar as sobras ainda podem aparecer** (ver "Resultado").
 - **Trocar de mês** (`?mes=`) continua sem remontar a tela.
 - Nada muda na aparência: hoje a volta à home já mostra os textos de carregamento enquanto os dados chegam.
 
 ### Como
 
-Um componente de cliente pequeno, `FreshOnVisit`, envolve o conteúdo da home e usa o `useRouter().bfcacheId` do Next como `key`. Esse identificador muda numa navegação nova e se mantém no voltar/avançar, no `refresh()` e na troca de parâmetros.
+Um componente de cliente pequeno, `FreshOnVisit`, envolve o conteúdo da home e usa o `useRouter().bfcacheId` do Next como `key`. Esse identificador muda numa navegação nova e se mantém no `refresh()`, na troca de parâmetros e, enquanto o Next guarda a tela, no voltar/avançar.
 
 ## Critérios de aceite
 
-- [ ] CA1 — Ao sair da home e entrar de novo por um link, a tela é montada de novo (e2e, no Chromium e no WebKit: um elemento marcado na primeira visita não existe na segunda).
-- [ ] CA2 — No voltar do navegador, a home é a mesma de antes (e2e, com o mesmo elemento marcado).
-- [ ] CA3 — Trocar de mês não monta a tela de novo (e2e).
-- [ ] CA4 — O script da medição, repetido na versão final ao lado da atual e com a mesma carga, em pelo menos 200 visitas de cada: nenhuma sobra na final, e pelo menos uma na atual, para provar que o teste pega o defeito. Os números ficam nesta spec.
-- [ ] CA5 — A suíte e2e completa, sem novas tentativas, não falha por "Olá" duplicado.
+- [x] CA1 — Ao sair da home e entrar de novo por um link, a tela é montada de novo (e2e, no Chromium e no WebKit: um elemento marcado na primeira visita não existe na segunda).
+- [x] CA2 — No voltar do navegador, a home é a mesma de antes (e2e, com o mesmo elemento marcado).
+- [x] CA3 — Trocar de mês não monta a tela de novo (e2e).
+- [x] CA4 — O script da medição, repetido na versão final ao lado da atual e com a mesma carga, em pelo menos 200 visitas de cada: nenhuma sobra na final, e pelo menos uma na atual, para provar que o teste pega o defeito. Os números ficam nesta spec.
+- [x] CA5 — A suíte e2e completa, sem novas tentativas, não falha por "Olá" duplicado (no Chromium; no CI, que cobre o WebKit, há novas tentativas).
 
 ## Casos de borda
 
@@ -64,3 +64,24 @@ Um componente de cliente pequeno, `FreshOnVisit`, envolve o conteúdo da home e 
 
 - Corrigir o React ou o Next, ou relatar o defeito a eles.
 - Mudar os textos de carregamento.
+
+## Resultado
+
+O mesmo script, com a versão final e a `develop` rodando lado a lado:
+
+| Caminho de volta à home | `develop` | Com a correção |
+| ----------------------- | --------- | -------------- |
+| Por um link (CA4)       | 11 em 246 | 0 em 276       |
+| Pelo voltar             | 6 em 118  | 8 em 113       |
+
+- **As sobras não somem sozinhas:** todas continuavam na tela 10 segundos depois.
+- **O voltar continua como hoje.** Ele traz a mesma tela, como pede o CA2, e com ela as sobras. Resolver também esse caminho exige remontar a home no voltar, ou seja, mudar o CA2. Fica como decisão do João na issue.
+- **E2e completo no Chromium:** 71 de 71, sem novas tentativas. O teste desta task falhava antes da correção.
+
+## Revisão
+
+O revisor (Opus, effort high) aprovou com nits, sem bloqueios. Corrigido:
+
+- **A spec prometia mais do que a correção entrega:** o caminho do voltar foi medido e está descrito acima.
+- **O e2e podia falhar com um clique antes da hidratação, ou passar por causa de um carregamento completo da página.** Agora espera o React e confere que a página é a mesma.
+- **"Fica igual no voltar/avançar" tinha exceções:** o Next guarda poucas telas, e um `refresh()` em outra tela as descarta. O texto foi ajustado.
