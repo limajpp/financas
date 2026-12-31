@@ -136,7 +136,7 @@ As rodadas recentes tiveram de 3 a 4 testes instáveis, que só passam na nova t
 - **O gráfico do início sai da árvore de acessibilidade por completo** (`accessibilityLayer={false}`): o axe apontou um elemento focável dentro da área escondida. A tabela "Ver os números" é a alternativa.
 - **Um defeito real achado pelos testes instáveis:** na busca de estabelecimentos, o que se digitava antes de a página hidratar (num celular lento) ficava no campo, mas a busca não rodava. Agora o componente adota o texto ao montar.
 - **Os testes instáveis, e a causa de cada um:**
-  - **O "Olá" duplicado:** por um quadro, o Next 16 mantém a rota anterior viva (Activity) e há duas home no DOM. As esperas aceitam a primeira.
+  - **O "Olá" duplicado:** lido aqui como um efeito de um quadro só, com duas home no DOM. **Estava errado:** era o texto de carregamento preso junto do conteúdo, visível até recarregar. A causa e a correção estão na [task 63](63-home-stuck-loading.md).
   - **`page.goto` interrompido:** o Next recarrega "/" depois de salvar, e isso interrompe a navegação. O helper `visit` passou para `e2e/helpers.ts`, e o `offline` o usa.
   - **Um clique durante a hidratação:** o teste repete o clique até a navegação acontecer.
   - **O teste aleatório do ciclo de fatura** estourava os 5 s com a suíte inteira em paralelo. Ganhou um limite explícito.

@@ -183,3 +183,53 @@ test("CA2, CA4: uma conta nova, o convite e o seletor no primeiro mês", async (
     await expect(page).toHaveURL(/\/registrar$/, { timeout: 2_000 });
   }).toPass();
 });
+
+/**
+ * Task 63: React may leave the loading texts on a home that got its data while hidden, so a new
+ * visit builds the screen again. The leftovers depend on milliseconds; the test checks the
+ * rebuild instead, with a mark on the first visit's element.
+ */
+test("63: entrar na home por um link monta a tela de novo; voltar e trocar de mês, não", async ({
+  page,
+  isMobile,
+}) => {
+  await signUp(page);
+  const greeting = page.getByRole("heading", { name: "Olá, Ana Teste" });
+  const marked = page.locator("main [data-first-visit]");
+  const homeLink = page.getByRole("link", { name: isMobile ? "Início" : "Dashboard", exact: true });
+  const openRegister = async () => {
+    await page.getByRole("link", { name: "Registrar", exact: true }).click();
+    await expect(page).toHaveURL(/\/registrar$/);
+    await expect(greeting).toBeHidden();
+  };
+
+  // CA3: only the month in the URL changes ("2001-01" shows this month): the same screen.
+  await visit(page, "/?mes=2001-01");
+  await expect(greeting).toBeVisible();
+  // Before React takes over the link, a click is a full load, which would lose the mark by itself.
+  await expect
+    .poll(() => homeLink.evaluate((a) => Object.keys(a).some((k) => k.startsWith("__reactProps"))))
+    .toBe(true);
+  await page.evaluate(() => document.documentElement.setAttribute("data-same-document", ""));
+  await greeting.evaluate((h1) => h1.parentElement!.setAttribute("data-first-visit", ""));
+  await expect(marked).toHaveCount(1);
+  await homeLink.click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(greeting).toBeVisible();
+  await expect(marked).toHaveCount(1);
+
+  // CA2: the browser's back brings the same screen.
+  await openRegister();
+  await page.goBack();
+  await expect(greeting).toBeVisible();
+  await expect(marked).toBeVisible();
+
+  // CA1: a link opens a new one.
+  await openRegister();
+  await homeLink.click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(greeting).toBeVisible();
+  await expect(marked).toHaveCount(0);
+  // Not because the page loaded again.
+  await expect(page.locator("html[data-same-document]")).toHaveCount(1);
+});

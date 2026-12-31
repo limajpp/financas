@@ -76,9 +76,8 @@ export async function visit(page: Page, url: string) {
 }
 
 /**
- * Home is on screen, once. For a frame the Next router keeps the previous route alive and two
- * home headings can coexist (task 26): the first one is waited for, then exactly one must remain,
- * so a duplicate that stays on screen still fails.
+ * Home is on screen, without its loading text: the "Olá" of the fallback gives way to the one with
+ * the name. Two headings that stay are the defect of task 63.
  */
 export async function expectHome(page: Page) {
   const heading = page.getByRole("heading", { name: /^Olá/ });

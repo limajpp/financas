@@ -13,6 +13,7 @@ import {
 import { InsightList } from "@/components/dashboard/insight-list";
 import { KpiCards } from "@/components/dashboard/kpi-cards";
 import { MonthSelector } from "@/components/dashboard/month-selector";
+import { FreshOnVisit } from "@/components/nav/fresh-on-visit";
 import { OnboardingInvite } from "@/components/onboarding/onboarding-invite";
 import { InstallHint } from "@/components/pwa/install-hint";
 import {
@@ -42,36 +43,39 @@ const homeOf = cache((spaceId: string) => homeSummary(spaceId));
  * The dashboard on a computer, the home on a phone (task 25): one route, two arrangements. The
  * phone's blocks of today come first (hidden from `md` on); the month's summary follows on both.
  * Each block streams in its own Suspense, so the top shows first.
+ * FreshOnVisit: leaving before they all arrive could leave their fallbacks behind (task 63).
  */
 export default function HomePage({ searchParams }: { searchParams: Promise<Params> }) {
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-10">
-      <Suspense fallback={<h1 className="text-2xl font-semibold tracking-tight">Olá</h1>}>
-        <Greeting />
-      </Suspense>
-      {/* Each block streams on its own: the numbers don't wait for the cards, nor the button. */}
-      <div className="mt-6 grid gap-6 md:hidden">
-        <Suspense
-          fallback={<TodayNumbers todayCents={null} monthCents={null} leftoverCents={null} />}
-        >
-          <PhoneNumbers />
+    <FreshOnVisit>
+      <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-10">
+        <Suspense fallback={<h1 className="text-2xl font-semibold tracking-tight">Olá</h1>}>
+          <Greeting />
         </Suspense>
-        <RegisterButton />
-      </div>
-      {/* The invitations stream in late: below today's numbers, they don't push them down. */}
-      <Suspense>
-        <Invite />
-      </Suspense>
-      <InstallHint />
-      <div className="mt-6 grid gap-6 md:hidden">
-        <Suspense fallback={<Loading>Carregando os lançamentos…</Loading>}>
-          <PhoneLists />
+        {/* Each block streams on its own: the numbers don't wait for the cards, nor the button. */}
+        <div className="mt-6 grid gap-6 md:hidden">
+          <Suspense
+            fallback={<TodayNumbers todayCents={null} monthCents={null} leftoverCents={null} />}
+          >
+            <PhoneNumbers />
+          </Suspense>
+          <RegisterButton />
+        </div>
+        {/* The invitations stream in late: below today's numbers, they don't push them down. */}
+        <Suspense>
+          <Invite />
+        </Suspense>
+        <InstallHint />
+        <div className="mt-6 grid gap-6 md:hidden">
+          <Suspense fallback={<Loading>Carregando os lançamentos…</Loading>}>
+            <PhoneLists />
+          </Suspense>
+        </div>
+        <Suspense fallback={<Loading className="mt-8">Carregando o resumo do mês…</Loading>}>
+          <Summary searchParams={searchParams} />
         </Suspense>
       </div>
-      <Suspense fallback={<Loading className="mt-8">Carregando o resumo do mês…</Loading>}>
-        <Summary searchParams={searchParams} />
-      </Suspense>
-    </div>
+    </FreshOnVisit>
   );
 }
 
