@@ -195,7 +195,7 @@ test("63: entrar na home por um link monta a tela de novo; voltar e trocar de m√
 }) => {
   await signUp(page);
   const greeting = page.getByRole("heading", { name: "Ol√°, Ana Teste" });
-  const marked = page.locator("main [data-first-visit]").filter({ visible: true });
+  const marked = page.locator("main [data-first-visit]");
   const homeLink = page.getByRole("link", { name: isMobile ? "In√≠cio" : "Dashboard", exact: true });
   const openRegister = async () => {
     await page.getByRole("link", { name: "Registrar", exact: true }).click();
@@ -205,6 +205,12 @@ test("63: entrar na home por um link monta a tela de novo; voltar e trocar de m√
 
   // CA3: only the month in the URL changes ("2001-01" shows this month): the same screen.
   await visit(page, "/?mes=2001-01");
+  await expect(greeting).toBeVisible();
+  // Before React takes over the link, a click is a full load, which would lose the mark by itself.
+  await expect
+    .poll(() => homeLink.evaluate((a) => Object.keys(a).some((k) => k.startsWith("__reactProps"))))
+    .toBe(true);
+  await page.evaluate(() => document.documentElement.setAttribute("data-same-document", ""));
   await greeting.evaluate((h1) => h1.parentElement!.setAttribute("data-first-visit", ""));
   await expect(marked).toHaveCount(1);
   await homeLink.click();
@@ -216,7 +222,7 @@ test("63: entrar na home por um link monta a tela de novo; voltar e trocar de m√
   await openRegister();
   await page.goBack();
   await expect(greeting).toBeVisible();
-  await expect(marked).toHaveCount(1);
+  await expect(marked).toBeVisible();
 
   // CA1: a link opens a new one.
   await openRegister();
@@ -224,4 +230,6 @@ test("63: entrar na home por um link monta a tela de novo; voltar e trocar de m√
   await expect(page).toHaveURL(/:\d+\/$/);
   await expect(greeting).toBeVisible();
   await expect(marked).toHaveCount(0);
+  // Not because the page loaded again.
+  await expect(page.locator("html[data-same-document]")).toHaveCount(1);
 });
