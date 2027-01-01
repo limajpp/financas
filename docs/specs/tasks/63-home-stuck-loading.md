@@ -85,3 +85,41 @@ O revisor (Opus, effort high) aprovou com nits, sem bloqueios. Corrigido:
 - **A spec prometia mais do que a correção entrega:** o caminho do voltar foi medido e está descrito acima.
 - **O e2e podia falhar com um clique antes da hidratação, ou passar por causa de um carregamento completo da página.** Agora espera o React e confere que a página é a mesma.
 - **"Fica igual no voltar/avançar" tinha exceções:** o Next guarda poucas telas, e um `refresh()` em outra tela as descarta. O texto foi ajustado.
+
+## Ajuste: remontar também no voltar
+
+Pedido do João depois do primeiro PR (#64). **Substitui o CA2**, a parte do voltar em "Comportamento" e a decisão sobre o `bfcacheId`. O resto da spec continua valendo.
+
+### Comportamento
+
+- **Toda vez que a home reaparece,** por link, menu, depois de salvar ou pelo voltar/avançar, a tela é montada de novo. As sobras somem em todos os caminhos.
+- **No voltar, a rolagem fica onde estava,** e o texto de carregamento não pisca quando a home já tinha carregado.
+- **O que se perde no voltar:** o que a pessoa abriu na home, como "Ver todas as categorias" e "Ver os números", volta fechado.
+- **Trocar de mês** continua sem remontar.
+
+### Como
+
+O `FreshOnVisit` deixa de usar o `bfcacheId`. O React roda a limpeza dos efeitos quando o Next esconde a tela e roda os efeitos de novo quando ela reaparece. Um `useLayoutEffect` percebe a volta e troca a `key` antes de o navegador pintar a tela.
+
+### Medição do protótipo
+
+Mesmo script, as três versões lado a lado. A `develop` já tem a correção do PR #64:
+
+| Caminho de volta à home | `develop` | A: remonta ao reaparecer | B: remonta ao esconder |
+| ----------------------- | --------- | ------------------------ | ---------------------- |
+| Pelo voltar             | 7 em 252  | 0 em 254                 | 0 em 249               |
+| Por um link             | 0 em 202  | 0 em 200                 | 0 em 195               |
+
+Com a home carregada e a tela de celular no Chromium, as três mantiveram a rolagem no voltar (6 de 6) e nenhuma piscou texto de carregamento.
+
+### Critérios de aceite
+
+- [ ] CA6 (substitui o CA2) — No voltar do navegador, a home é montada de novo (e2e, no Chromium e no WebKit, com o elemento marcado).
+- [ ] CA7 — No voltar, a rolagem fica onde estava (e2e, na tela de celular, no Chromium e no WebKit).
+- [ ] CA8 — A medição, repetida na versão final ao lado da `develop`, em pelo menos 200 visitas de cada pelo voltar e pelo link: nenhuma sobra na final, e pelo menos uma na `develop` pelo voltar.
+- [ ] CA1, CA3 e CA5 continuam passando.
+
+### Decisões
+
+- **Forma A, e não B.** As duas zeraram o defeito. A forma B monta a tela nova ainda escondida, e dados que cheguem nessa hora poderiam, em tese, repetir o problema. Na A, só a tela antiga recebe dados escondida, e ela é descartada.
+- **Um mecanismo só.** O `bfcacheId` fica desnecessário, e saímos de uma API que o Next recomenda só como último recurso.
