@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { todayInSaoPaulo } from "../src/domain/dates";
 import { formatBRL } from "../src/domain/money";
@@ -185,6 +185,22 @@ test("CA2, CA4: uma conta nova, o convite e o seletor no primeiro mês", async (
 });
 
 /**
+ * React took over the element. Before that, a click on a link is a full load, which would lose the
+ * mark (or restore the scroll) by itself.
+ */
+const expectHydrated = (locator: Locator) =>
+  expect
+    .poll(() => locator.evaluate((e) => Object.keys(e).some((k) => k.startsWith("__reactProps"))))
+    .toBe(true);
+
+const markDocument = (page: Page) =>
+  page.evaluate(() => document.documentElement.setAttribute("data-same-document", ""));
+
+/** The page didn't load again since `markDocument`. */
+const expectSameDocument = (page: Page) =>
+  expect(page.locator("html[data-same-document]")).toHaveCount(1);
+
+/**
  * Task 63: React may leave the loading texts on a home that got its data while hidden, so the
  * screen is built again each time it comes back. The leftovers depend on milliseconds; the test
  * checks the rebuild instead, with a mark on the previous screen's element.
@@ -208,11 +224,10 @@ test("63: a home é montada de novo por um link e pelo voltar; trocar de mês, n
   // CA3: only the month in the URL changes ("2001-01" shows this month): the same screen.
   await visit(page, "/?mes=2001-01");
   await expect(greeting).toBeVisible();
-  // Before React takes over the link, a click is a full load, which would lose the mark by itself.
-  await expect
-    .poll(() => homeLink.evaluate((a) => Object.keys(a).some((k) => k.startsWith("__reactProps"))))
-    .toBe(true);
-  await page.evaluate(() => document.documentElement.setAttribute("data-same-document", ""));
+  await expectHydrated(homeLink);
+  // The screen too: in dev, Strict Mode builds it once more as it hydrates.
+  await expectHydrated(greeting);
+  await markDocument(page);
   await mark();
   await homeLink.click();
   await expect(page).toHaveURL(/:\d+\/$/);
@@ -232,8 +247,7 @@ test("63: a home é montada de novo por um link e pelo voltar; trocar de mês, n
   await expect(page).toHaveURL(/:\d+\/$/);
   await expect(greeting).toBeVisible();
   await expect(marked).toHaveCount(0);
-  // Not because the page loaded again.
-  await expect(page.locator("html[data-same-document]")).toHaveCount(1);
+  await expectSameDocument(page);
 });
 
 test("63, CA7: o voltar traz a home na mesma rolagem", async ({ page }) => {
@@ -241,14 +255,22 @@ test("63, CA7: o voltar traz a home na mesma rolagem", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await signUp(page);
   await visit(page, "/");
+  const greeting = page.getByRole("heading", { name: "Olá, Ana Teste" });
+  const registerLink = page.getByRole("link", { name: "Registrar", exact: true });
+  const scrollY = () => page.evaluate(() => window.scrollY);
   await expect(page.getByText("Nenhum gasto neste mês.")).toBeVisible();
+  await expectHydrated(registerLink);
+  await expectHydrated(greeting);
+  await markDocument(page);
   await page.evaluate(() => window.scrollTo(0, 200));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(200);
+  await expect.poll(scrollY).toBe(200);
 
-  await page.getByRole("link", { name: "Registrar", exact: true }).click();
+  await registerLink.click();
   await expect(page).toHaveURL(/\/registrar$/);
-  await expect(page.getByRole("heading", { name: "Olá, Ana Teste" })).toBeHidden();
+  await expect(greeting).toBeHidden();
+  await expect.poll(scrollY).toBe(0);
   await page.goBack();
   await expect(page.getByText("Nenhum gasto neste mês.")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(200);
+  await expect.poll(scrollY).toBe(200);
+  await expectSameDocument(page);
 });

@@ -37,12 +37,14 @@ Em Lançamentos, Faturas e Contas, com um caminho parecido, foram 0 em 293. Essa
 
 ### Como
 
+> Substituído pelo [ajuste](#ajuste-remontar-também-no-voltar): não usa mais o `bfcacheId`.
+
 Um componente de cliente pequeno, `FreshOnVisit`, envolve o conteúdo da home e usa o `useRouter().bfcacheId` do Next como `key`. Esse identificador muda numa navegação nova e se mantém no `refresh()`, na troca de parâmetros e, enquanto o Next guarda a tela, no voltar/avançar.
 
 ## Critérios de aceite
 
 - [x] CA1 — Ao sair da home e entrar de novo por um link, a tela é montada de novo (e2e, no Chromium e no WebKit: um elemento marcado na primeira visita não existe na segunda).
-- [x] CA2 — No voltar do navegador, a home é a mesma de antes (e2e, com o mesmo elemento marcado).
+- [x] CA2 — No voltar do navegador, a home é a mesma de antes (e2e, com o mesmo elemento marcado). **Substituído pelo CA6.**
 - [x] CA3 — Trocar de mês não monta a tela de novo (e2e).
 - [x] CA4 — O script da medição, repetido na versão final ao lado da atual e com a mesma carga, em pelo menos 200 visitas de cada: nenhuma sobra na final, e pelo menos uma na atual, para provar que o teste pega o defeito. Os números ficam nesta spec.
 - [x] CA5 — A suíte e2e completa, sem novas tentativas, não falha por "Olá" duplicado (no Chromium; no CI, que cobre o WebKit, há novas tentativas).
@@ -55,7 +57,7 @@ Um componente de cliente pequeno, `FreshOnVisit`, envolve o conteúdo da home e 
 ## Decisões
 
 - **Só na home.** O defeito não apareceu nas outras telas medidas. A de registro depende de ser guardada entre visitas.
-- **`bfcacheId`, apesar de o Next o recomendar só como último recurso.** As alternativas que ele sugere servem para limpar formulários, e aqui o que sobra é do próprio React.
+- **(Substituída pelo ajuste)** **`bfcacheId`, apesar de o Next o recomendar só como último recurso.** As alternativas que ele sugere servem para limpar formulários, e aqui o que sobra é do próprio React.
 - **Não subir para o Next 16.5.3 por causa disto:** ele tem o mesmo defeito.
 - **O teste automático confere a remontagem, e não o defeito em si,** que depende de milissegundos e só aparece em cerca de 4% das visitas, mesmo forçado.
 - **A nota da task 26 sobre o "Olá" duplicado será corrigida:** ela diz que dura um quadro, e dura até recarregar.
@@ -75,7 +77,7 @@ O mesmo script, com a versão final e a `develop` rodando lado a lado:
 | Pelo voltar             | 6 em 118  | 8 em 113       |
 
 - **As sobras não somem sozinhas:** todas continuavam na tela 10 segundos depois.
-- **O voltar continua como hoje.** Ele traz a mesma tela, como pede o CA2, e com ela as sobras. Resolver também esse caminho exige remontar a home no voltar, ou seja, mudar o CA2. Fica como decisão do João na issue.
+- **O voltar continua como hoje.** Ele traz a mesma tela, como pede o CA2, e com ela as sobras. Resolver também esse caminho exige remontar a home no voltar, ou seja, mudar o CA2. O João decidiu mudar: ver o [ajuste](#ajuste-remontar-também-no-voltar).
 - **E2e completo no Chromium:** 71 de 71, sem novas tentativas. O teste desta task falhava antes da correção.
 
 ## Revisão
@@ -94,7 +96,7 @@ Pedido do João depois do primeiro PR (#64). **Substitui o CA2**, a parte do vol
 
 - **Toda vez que a home reaparece,** por link, menu, depois de salvar ou pelo voltar/avançar, a tela é montada de novo. As sobras somem em todos os caminhos.
 - **No voltar, a rolagem fica onde estava,** e o texto de carregamento não pisca quando a home já tinha carregado.
-- **O que se perde no voltar:** o que a pessoa abriu na home, como "Ver todas as categorias" e "Ver os números", volta fechado.
+- **O que se perde no voltar:** o que a pessoa abriu na home, como "Ver todas as categorias" e "Ver os números", volta fechado. Se a página fica mais curta por isso, a mesma rolagem mostra outro ponto dela. O gráfico de evolução é desenhado de novo, no mesmo espaço.
 - **Trocar de mês** continua sem remontar.
 
 ### Como
