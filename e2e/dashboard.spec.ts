@@ -257,8 +257,10 @@ test("63, CA7: o voltar traz a home na mesma rolagem", async ({ page }) => {
   await visit(page, "/");
   const greeting = page.getByRole("heading", { name: "Olá, Ana Teste" });
   const registerLink = page.getByRole("link", { name: "Registrar", exact: true });
+  // Visible: while the page streams, a hidden copy may still be in the document.
+  const loaded = page.getByText("Nenhum gasto neste mês.").filter({ visible: true });
   const scrollY = () => page.evaluate(() => window.scrollY);
-  await expect(page.getByText("Nenhum gasto neste mês.")).toBeVisible();
+  await expect(loaded).toBeVisible();
   await expectHydrated(registerLink);
   await expectHydrated(greeting);
   await markDocument(page);
@@ -270,7 +272,7 @@ test("63, CA7: o voltar traz a home na mesma rolagem", async ({ page }) => {
   await expect(greeting).toBeHidden();
   await expect.poll(scrollY).toBe(0);
   await page.goBack();
-  await expect(page.getByText("Nenhum gasto neste mês.")).toBeVisible();
+  await expect(loaded).toBeVisible();
   await expect.poll(scrollY).toBe(200);
   await expectSameDocument(page);
 });

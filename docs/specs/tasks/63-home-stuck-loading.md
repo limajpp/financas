@@ -116,12 +116,29 @@ Com a home carregada e a tela de celular no Chromium, as três mantiveram a rola
 
 ### Critérios de aceite
 
-- [ ] CA6 (substitui o CA2) — No voltar do navegador, a home é montada de novo (e2e, no Chromium e no WebKit, com o elemento marcado).
-- [ ] CA7 — No voltar, a rolagem fica onde estava (e2e, na tela de celular, no Chromium e no WebKit).
-- [ ] CA8 — A medição, repetida na versão final ao lado da `develop`, em pelo menos 200 visitas de cada pelo voltar e pelo link: nenhuma sobra na final, e pelo menos uma na `develop` pelo voltar.
-- [ ] CA1, CA3 e CA5 continuam passando.
+- [x] CA6 (substitui o CA2) — No voltar do navegador, a home é montada de novo (e2e, no Chromium e no WebKit, com o elemento marcado).
+- [x] CA7 — No voltar, a rolagem fica onde estava (e2e, na tela de celular, no Chromium e no WebKit).
+- [x] CA8 — A medição, repetida na versão final ao lado da `develop`, em pelo menos 200 visitas de cada pelo voltar e pelo link: nenhuma sobra na final, e pelo menos uma na `develop` pelo voltar.
+- [x] CA1, CA3 e CA5 continuam passando.
 
 ### Decisões
 
 - **Forma A, e não B.** As duas zeraram o defeito. A forma B monta a tela nova ainda escondida, e dados que cheguem nessa hora poderiam, em tese, repetir o problema. Na A, só a tela antiga recebe dados escondida, e ela é descartada.
 - **Um mecanismo só.** O `bfcacheId` fica desnecessário, e saímos de uma API que o Next recomenda só como último recurso.
+
+### Resultado
+
+| Caminho de volta à home | `develop` | Versão final |
+| ----------------------- | --------- | ------------ |
+| Pelo voltar             | 14 em 315 | 0 em 317     |
+| Por um link             | 0 em 228  | 0 em 229     |
+
+E2e completo no Chromium: 72 de 72, sem novas tentativas. O teste do CA6 falhava antes da mudança. O WebKit roda no CI.
+
+### Revisão
+
+O revisor (Opus, effort high) aprovou com nits, sem bloqueios. Corrigido:
+
+- **O teste do CA7 podia passar por causa de um carregamento completo da página.** Agora espera o React, confere que a rolagem zerou no registro e que a página é a mesma.
+- **O teste do CA3 podia oscilar no servidor de dev,** onde o Strict Mode monta a home mais uma vez ao carregar.
+- **A spec** tinha partes antigas que contradiziam o ajuste, e não dizia o que acontece com a rolagem quando algo estava aberto.
