@@ -185,17 +185,19 @@ test("CA2, CA4: uma conta nova, o convite e o seletor no primeiro mês", async (
 });
 
 /**
- * Task 63: React may leave the loading texts on a home that got its data while hidden, so a new
- * visit builds the screen again. The leftovers depend on milliseconds; the test checks the
- * rebuild instead, with a mark on the first visit's element.
+ * Task 63: React may leave the loading texts on a home that got its data while hidden, so the
+ * screen is built again each time it comes back. The leftovers depend on milliseconds; the test
+ * checks the rebuild instead, with a mark on the previous screen's element.
  */
-test("63: entrar na home por um link monta a tela de novo; voltar e trocar de mês, não", async ({
+test("63: a home é montada de novo por um link e pelo voltar; trocar de mês, não", async ({
   page,
   isMobile,
 }) => {
   await signUp(page);
   const greeting = page.getByRole("heading", { name: "Olá, Ana Teste" });
-  const marked = page.locator("main [data-first-visit]");
+  const marked = page.locator("main [data-previous-screen]");
+  const mark = () =>
+    greeting.evaluate((h1) => h1.parentElement!.setAttribute("data-previous-screen", ""));
   const homeLink = page.getByRole("link", { name: isMobile ? "Início" : "Dashboard", exact: true });
   const openRegister = async () => {
     await page.getByRole("link", { name: "Registrar", exact: true }).click();
@@ -211,20 +213,20 @@ test("63: entrar na home por um link monta a tela de novo; voltar e trocar de m�
     .poll(() => homeLink.evaluate((a) => Object.keys(a).some((k) => k.startsWith("__reactProps"))))
     .toBe(true);
   await page.evaluate(() => document.documentElement.setAttribute("data-same-document", ""));
-  await greeting.evaluate((h1) => h1.parentElement!.setAttribute("data-first-visit", ""));
-  await expect(marked).toHaveCount(1);
+  await mark();
   await homeLink.click();
   await expect(page).toHaveURL(/:\d+\/$/);
   await expect(greeting).toBeVisible();
   await expect(marked).toHaveCount(1);
 
-  // CA2: the browser's back brings the same screen.
+  // CA6: the browser's back.
   await openRegister();
   await page.goBack();
   await expect(greeting).toBeVisible();
-  await expect(marked).toBeVisible();
+  await expect(marked).toHaveCount(0);
 
-  // CA1: a link opens a new one.
+  // CA1: a link.
+  await mark();
   await openRegister();
   await homeLink.click();
   await expect(page).toHaveURL(/:\d+\/$/);
@@ -232,4 +234,21 @@ test("63: entrar na home por um link monta a tela de novo; voltar e trocar de m�
   await expect(marked).toHaveCount(0);
   // Not because the page loaded again.
   await expect(page.locator("html[data-same-document]")).toHaveCount(1);
+});
+
+test("63, CA7: o voltar traz a home na mesma rolagem", async ({ page }) => {
+  // The phone's arrangement, whose menu is always on screen: clicking it doesn't scroll.
+  await page.setViewportSize({ width: 390, height: 600 });
+  await signUp(page);
+  await visit(page, "/");
+  await expect(page.getByText("Nenhum gasto neste mês.")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 200));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(200);
+
+  await page.getByRole("link", { name: "Registrar", exact: true }).click();
+  await expect(page).toHaveURL(/\/registrar$/);
+  await expect(page.getByRole("heading", { name: "Olá, Ana Teste" })).toBeHidden();
+  await page.goBack();
+  await expect(page.getByText("Nenhum gasto neste mês.")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(200);
 });

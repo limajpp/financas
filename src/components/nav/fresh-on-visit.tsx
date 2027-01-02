@@ -1,16 +1,27 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 /**
- * Builds the screen again on each new visit (task 63). Next keeps a left route alive, hidden
+ * Builds the screen again each time it comes back (task 63). Next keeps a left route alive, hidden
  * (cacheComponents uses <Activity>), and when its data arrives meanwhile, React may leave the
- * Suspense fallbacks next to the content. bfcacheId changes on a push or replace; it stays on
- * refresh() and a change of search params only, and on back/forward while Next still keeps the
- * route: the browser's back may still show the leftovers.
+ * Suspense fallbacks next to the content. Hiding runs the effect's cleanup and showing runs the
+ * effect again: the new key discards the old tree before the browser paints. Not on the cleanup:
+ * the new tree would also be built hidden.
  */
 export function FreshOnVisit({ children }: { children: ReactNode }) {
-  const { bfcacheId } = useRouter();
-  return <Fragment key={bfcacheId}>{children}</Fragment>;
+  const [visit, setVisit] = useState(0);
+  const left = useRef(false);
+
+  useLayoutEffect(() => {
+    if (left.current) {
+      left.current = false;
+      setVisit((v) => v + 1);
+    }
+    return () => {
+      left.current = true;
+    };
+  }, []);
+
+  return <Fragment key={visit}>{children}</Fragment>;
 }
